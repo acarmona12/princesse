@@ -312,12 +312,14 @@ let flushing=0;
 async function flush(){if(!API||flushing)return;flushing=1;let q=S.get('queue',[]);for(const r of q.slice()){try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(r)});const j=await res.json();if(j&&(j.ok||j.error==='invalid')){q=q.filter(x=>x.id!==r.id);S.set('queue',q);if(j.top)S.set('board_'+r.mode,{top:j.top,at:Date.now()})}}catch(e){break}}flushing=0;if(view==='board'||(view==='race'&&R&&R.phase==='done'))draw(true)}
 window.addEventListener('online',flush);
 function upLine(){if(!API)return 'Saved on this phone. (Live board not connected yet.)';if(S.get('queue',[]).some(x=>x.id===R.id))return 'Saved. It will go to the live board when you are online.';const b=S.get('board_'+R.mode,{top:[]}).top||[];const i=b.findIndex(x=>String(x.name).toLowerCase()===ME.toLowerCase());return i>=0?`Live board: you are #${i+1} in ${R.mode==='gym'?'Gym':'Home'}.`:'Uploaded. Not in the live top 10 yet, darling.'}
-function lbList(rows,me){if(!rows.length)return '<p class="mute">No times yet. Go and set one!</p>';return `<ol class="lb">${rows.map((r,i)=>`<li class="${me&&String(r.name).toLowerCase()===ME.toLowerCase()?'me':''}"><b>${i+1}</b><span>${esc(r.name)}<small>${r.pen} wrong · ${esc(r.date||'')}</small></span><em>${fmt(Number(r.ms))}</em></li>`).join('')}</ol>`}
-function boardV(){const m=B.mode,c=S.get('board_'+m,null),q=S.get('queue',[]).length;
+function lbList(rows,me,boat){if(!rows.length)return `<p class="mute">No ${boat?'scores':'times'} yet. Go and set one!</p>`;return `<ol class="lb">${rows.map((r,i)=>`<li class="${me&&String(r.name).toLowerCase()===ME.toLowerCase()?'me':''}"><b>${i+1}</b><span>${esc(r.name)}<small>${boat?'Day '+Number(r.pen):Number(r.pen)+' wrong'} · ${esc(r.date||'')}</small></span><em>${boat?Number(r.ms)+' pts':fmt(Number(r.ms))}</em></li>`).join('')}</ol>`}
+const boats=()=>S.get('boats',[]).slice().sort((a,b)=>b.ms-a.ms);
+function boatLine(id){if(!API)return 'Saved on this phone.';if(S.get('queue',[]).some(x=>x.id===id))return 'Saved. It will go to the live board when you are online.';const b=S.get('board_boat',{top:[]}).top||[];const i=b.findIndex(x=>String(x.name).toLowerCase()===ME.toLowerCase());return i>=0?`Live pirate board: you are #${i+1}.`:'Uploaded. Not in the live top 10 yet, darling.'}
+function boardV(){const m=B.mode,c=S.get('board_'+m,null),q=S.get('queue',[]).length,bt=m==='boat',lab={gym:'Gym',home:'Home',boat:'Pirates'}[m];
   const st=B.st==='off'?'The live board is not connected yet.':B.busy?'Loading…':B.st==='net'?'Offline. Showing the last saved board.':B.st==='err'?'The board did not answer. Try again later.':'';
-  return `<h1>Scoreboard</h1><div class="row"><button class="btn sm alt${m==='gym'?' on':''}" data-act="bmode" data-m="gym">Gym</button><button class="btn sm alt${m==='home'?' on':''}" data-act="bmode" data-m="home">Home</button><button class="btn sm alt" data-act="reload" style="margin-left:auto">Refresh</button></div>
-  <section class="card"><p class="tag">Live top 10 · best time per person</p>${st?`<p class="mute">${st}</p>`:''}${c?lbList(c.top||[],1):''}${c&&c.at?`<p class="mute">Updated ${new Date(c.at).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</p>`:''}${q?`<p class="mute">${q} race${q>1?'s':''} waiting to upload.</p>`:''}</section>
-  <section class="card"><p class="tag">My top 10 · ${m==='gym'?'Gym':'Home'}</p>${lbList(runs(m).slice(0,10).map(r=>({name:ME,ms:r.ms,pen:r.pen,date:r.date})),0)}</section>
+  return `<h1>Scoreboard</h1><div class="row"><button class="btn sm alt${m==='gym'?' on':''}" data-act="bmode" data-m="gym">Gym</button><button class="btn sm alt${m==='home'?' on':''}" data-act="bmode" data-m="home">Home</button><button class="btn sm alt${m==='boat'?' on':''}" data-act="bmode" data-m="boat">Pirates</button><button class="btn sm alt" data-act="reload" style="margin-left:auto">Refresh</button></div>
+  <section class="card"><p class="tag">Live top 10 · best ${bt?'score':'time'} per person</p>${st?`<p class="mute">${st}</p>`:''}${c?lbList(c.top||[],1,bt):''}${c&&c.at?`<p class="mute">Updated ${new Date(c.at).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</p>`:''}${q?`<p class="mute">${q} result${q>1?'s':''} waiting to upload.</p>`:''}</section>
+  <section class="card"><p class="tag">My top 10 · ${lab}</p>${lbList((bt?boats():runs(m)).slice(0,10).map(r=>({name:ME,ms:r.ms,pen:r.pen,date:r.date})),0,bt)}</section>
   <div class="coach">${COQ}<div class="bubble">I check this board every morning. For gossip reasons.</div></div>`}
 /* Mini-game: Croisière Princesse */
 function gameV(){return `<div class="gtop"><div><p class="tag">Prépare ton prochain voyage</p><h2 class="sh" style="margin:0">Croisière Princesse</h2></div><button class="btn alt sm" data-act="home">Exit</button></div>
@@ -337,7 +339,8 @@ function startGame(){
   overlay(`<div><p class="tag">Bon voyage!</p><div class="big">Tap to set sail</div><p>Best score: ${S.get('boat_best',0)}</p></div>`);
   function begin(){reset();st.on=1;overlay('');document.body.classList.add('playing')}
   function end(){st.over=1;document.body.classList.remove('playing');const b=S.get('boat_best',0),nb=st.score>b;if(nb)S.set('boat_best',st.score);ready=0;setTimeout(()=>ready=1,700);
-    overlay(`<div><p class="tag">Day ${Math.floor(st.t/20)+1} of the cruise</p><div class="big">${st.score} points</div><p>${nb?'New best score!':'Best score: '+b}</p><div class="coach" style="justify-content:center">${COQ}<div class="bubble" style="text-align:left">${rnd(OVER)}</div></div><div class="row" style="justify-content:center"><button class="btn sm" data-g="again">Sail again</button><button class="btn alt sm" data-act="home">Home</button></div></div>`)}
+    let id='';if(st.score>0){const run={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),mode:'boat',ms:st.score,pen:Math.floor(st.t/20)+1,date:dk(0),name:ME};id=run.id;S.set('boats',S.get('boats',[]).concat(run).sort((x,y)=>y.ms-x.ms).slice(0,50));S.set('queue',S.get('queue',[]).concat(run));Promise.resolve(flush()).then(()=>{const e=$('#bline');if(e)e.textContent=boatLine(id)})}
+    overlay(`<div><p class="tag">Day ${Math.floor(st.t/20)+1} of the cruise</p><div class="big">${st.score} points</div><p>${nb?'New best score!':'Best score: '+b}</p><p class="mute" id="bline">${id?boatLine(id):''}</p><button class="btn alt sm" data-act="board" data-m="boat" style="margin:6px 0">Pirate scoreboard</button><div class="coach" style="justify-content:center">${COQ}<div class="bubble" style="text-align:left">${rnd(OVER)}</div></div><div class="row" style="justify-content:center"><button class="btn sm" data-g="again">Sail again</button><button class="btn alt sm" data-act="home">Home</button></div></div>`)}
   ov.addEventListener('click',e=>{if(e.target.closest('[data-act]'))return;if(!st.on)begin();else if(st.over&&(ready||e.target.closest('[data-g]')))begin()});
   const px=e=>e.clientX-gw.getBoundingClientRect().left;
   cv.addEventListener('pointerdown',e=>{downX=px(e);st.tx=downX;try{cv.setPointerCapture(e.pointerId)}catch(_){}});
@@ -426,7 +429,7 @@ const A={
   paid(){S.set('debt',0);draw(true)},
   cook(){view='cook';draw()},
   game(){view='game';draw()},
-  board(){view='board';loadBoard(B.mode);draw()},
+  board(b){if(b&&b.dataset.m)B.mode=b.dataset.m;view='board';loadBoard(B.mode);draw()},
   bmode(b){B.mode=b.dataset.m;loadBoard(B.mode);draw(true)},
   reload(){loadBoard(B.mode);flush();draw(true)},
   yes(){setName('Vicente')},
