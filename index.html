@@ -480,7 +480,7 @@ ft.addEventListener('input',()=>{fo.textContent=frenchify(ft.value,lang)});
 $('#fs').addEventListener('click',()=>{if(ft.value.trim()){fo.textContent=frenchify(ft.value,lang);speak(ft.value,'fr')}});
 $('#fp').addEventListener('click',()=>{if(ft.value.trim())speak(ft.value,lang)});
 
-if(S.get('resync',0)<3){const sent=S.get('sent',[]),q=S.get('queue',[]),ids=q.map(x=>x.id);S.set('queue',q.concat(S.get('runs',[]).concat(S.get('boats',[])).filter(r=>r.id&&!sent.includes(r.id)&&!ids.includes(r.id)&&r.name&&(r.mode!=='boat'||r.ms>=1000))));S.set('resync',3)}
+{const sent=S.get('sent',[]),q=S.get('queue',[]),ids=q.map(x=>x.id);S.set('queue',q.concat(S.get('runs',[]).concat(S.get('boats',[])).filter(r=>r.id&&r.name&&!sent.includes(r.id)&&!ids.includes(r.id)&&(r.mode==='boat'?r.ms>=1000:r.ms>=180000))))}
 S.set('boats',boats().slice(0,10));S.set('queue',S.get('queue',[]).filter(r=>r.mode!=='boat'||r.ms>=1000));
 if(!ME)view='who';applyName();draw();flush();
 if('serviceWorker' in navigator&&!window.claude&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
